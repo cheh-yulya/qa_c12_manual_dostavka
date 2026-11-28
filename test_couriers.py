@@ -7,12 +7,14 @@ import requests
 from dotenv import load_dotenv
 
 from api_client import CourierAPIClient
+from models import CourierModel
+from requests.exceptions import HTTPError 
 
 load_dotenv()
 
 
 @pytest.fixture
-def client():
+def client(scope = "session"):
     """Создаёт клиент API для каждого теста."""
     base_url = os.getenv("API_BASE_URL", "http://127.0.0.1:5001/api")
     token = os.getenv("AUTH_TOKEN", "test_token_123")
@@ -36,6 +38,7 @@ class TestCourierClient:
     def test_get_courier_by_id(self, client):
         """Получает курьера, который уже есть на сервере."""
         courier = client.get_courier_by_id(1)
+        validated = CourierModel(**courier)
         assert courier["id"] == 1, "Убедитесь, что получен курьер с id=1."
         assert courier["first_name"] == "Иван", (
             "Убедитесь, что API вернул правильное имя курьера."
@@ -60,3 +63,26 @@ class TestCourierClient:
         assert result == {"status": "deleted"}, (
             "Убедитесь, что API подтвердил удаление курьера."
         )
+        with pytest.raises(requests.exceptions.HTTPError) as exc_info:
+            client.get_courier_by_id(2)
+
+            assert exc_info.value.response.status_code == 404
+
+
+    def test_update_courier(self, client, new_courier_data):
+        result = client.create_courier(new_courier_data)
+        courier_id = result["id"]
+        update = client.update_courier(courier_id, {"first_name": "Анна"})
+        assert update["first_name"] == "Анна"
+
+    def test_create_courier_without_first_name(self, client):
+        with pytest.raises(requests.exceptions.HTTPError) as exc_info:
+                    client.create_courier({"last_name": "Сидорова", "phone": "+79997654321"})
+
+                    assert exc_info.value.response.status_code == 400
+    
+    def test_update_nonexistent_courier(self, client, new_courier_data):
+         with pytest.raises(requests.exceptions.HTTPError) as exc_info:
+                client.update_courier(99999, new_courier_data)
+
+                assert exc_info.value.response.status_code == 404
