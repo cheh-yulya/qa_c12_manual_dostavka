@@ -13,8 +13,8 @@ from requests.exceptions import HTTPError
 load_dotenv()
 
 
-@pytest.fixture
-def client(scope = "session"):
+@pytest.fixture(scope = "session")
+def client():
     """Создаёт клиент API для каждого теста."""
     base_url = os.getenv("API_BASE_URL", "http://127.0.0.1:5001/api")
     token = os.getenv("AUTH_TOKEN", "test_token_123")
